@@ -468,7 +468,6 @@ a:focus-visible {
 .meter-fill {
   height: 100%;
   background-color: var(--accent-brand);
-  transition: width 0.25s ease;
 }
 
 .count-pills {
@@ -745,6 +744,322 @@ a:focus-visible {
   background-color: var(--accent-soft);
   color: var(--accent-brand);
   font-size: 0.85rem;
+}
+
+/* Phase 3: Interactive Editing, Overrides & Copy Toolbars */
+.workbench-meta {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 8px;
+}
+
+.save-indicator {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--status-ok-fg);
+  background-color: var(--status-ok-bg);
+  border: 1px solid var(--status-ok-border);
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+}
+
+.card-actions {
+  margin-top: 9px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-xs {
+  background-color: var(--bg-canvas);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 4px 9px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--ink-primary);
+  cursor: pointer;
+}
+
+.btn-xs:hover {
+  background-color: var(--bg-muted);
+}
+
+.btn-xs--accent {
+  background-color: var(--accent-soft);
+  border-color: var(--accent-brand);
+  color: var(--accent-brand);
+}
+
+.btn-xs--accent:hover {
+  background-color: var(--accent-brand);
+  color: var(--accent-brand-ink);
+}
+
+.override-drawer {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-canvas);
+  border: 1px solid var(--border-rule);
+}
+
+.override-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.override-chip {
+  background-color: var(--bg-sheet);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 3px 8px;
+  font-size: 0.78rem;
+  color: var(--ink-primary);
+  cursor: pointer;
+}
+
+.override-chip:hover {
+  border-color: var(--accent-brand);
+  background-color: var(--accent-soft);
+}
+
+.override-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.inline-input,
+.inline-textarea,
+.inline-select {
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-sheet);
+  color: var(--ink-primary);
+  padding: 7px 10px;
+  font-size: 0.9rem;
+}
+
+.override-row .inline-input {
+  flex: 1 1 220px;
+}
+
+.action-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 14px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--border-rule);
+}
+
+.btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background-color: var(--bg-sheet);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 7px 12px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--ink-primary);
+  cursor: pointer;
+}
+
+.btn-secondary:hover {
+  background-color: var(--bg-muted);
+}
+
+.btn-secondary.is-copied {
+  background-color: var(--status-ok-bg);
+  border-color: var(--status-ok-border);
+  color: var(--status-ok-fg);
+}
+
+.brief-field-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.brief-field-textarea {
+  width: 100%;
+  min-height: 44px;
+  resize: vertical;
+  line-height: 1.45;
+}
+
+.brief-field-textarea.is-tbc {
+  border-color: var(--status-miss-border);
+  background-color: var(--bg-sheet);
+}
+
+.checklist-row--editable {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+}
+
+@media (max-width: 640px) {
+  .checklist-row--editable {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+}
+
+.chk-toggle {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--accent-brand);
+  cursor: pointer;
+}
+
+.chk-input {
+  width: 100%;
+  border: 1px solid transparent;
+  background: transparent;
+  padding: 4px 6px;
+  border-radius: var(--radius-sm);
+  font-size: 0.9rem;
+}
+
+.chk-input:hover,
+.chk-input:focus {
+  border-color: var(--border-strong);
+  background-color: var(--bg-canvas);
+}
+
+.chk-input.is-done {
+  text-decoration: line-through;
+  color: var(--ink-muted);
+}
+
+.status-toggle-btn {
+  cursor: pointer;
+  border: 1px solid var(--border-rule);
+  border-radius: var(--radius-sm);
+  padding: 3px 8px;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+.status-toggle-btn--ok {
+  background-color: var(--status-ok-bg);
+  color: var(--status-ok-fg);
+  border-color: var(--status-ok-border);
+}
+
+.status-toggle-btn--tbc {
+  background-color: var(--status-miss-bg);
+  color: var(--status-miss-fg);
+  border-color: var(--status-miss-border);
+}
+
+.icon-delete-btn {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.icon-delete-btn:hover {
+  background-color: var(--status-miss-bg);
+  color: var(--status-miss-fg);
+  border-color: var(--status-miss-border);
+}
+
+.add-row-form {
+  margin-top: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.add-row-form .inline-input {
+  flex: 1 1 220px;
+}
+
+.question-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.question-include {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  color: var(--ink-secondary);
+  cursor: pointer;
+}
+
+.question-textarea {
+  width: 100%;
+  min-height: 54px;
+  resize: vertical;
+  margin-bottom: 8px;
+}
+
+.copy-options-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.82rem;
+  color: var(--ink-secondary);
+  cursor: pointer;
+}
+
+.dismissed-bar {
+  margin-top: 10px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-muted);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.82rem;
+  color: var(--ink-secondary);
+}
+
+.toast-banner {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  background-color: var(--ink-primary);
+  color: var(--bg-sheet);
+  padding: 9px 14px;
+  border-radius: var(--radius-sm);
+  font-size: 0.86rem;
+  font-weight: 500;
+  z-index: 50;
 }
 
 .hidden {
