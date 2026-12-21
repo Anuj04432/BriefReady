@@ -1,0 +1,49 @@
+/* BriefReady — Editorial Scope Desk Design Tokens */
+
+:root {
+  /* Surfaces */
+  --bg-canvas: #F5F2EB;
+  --bg-sheet: #FFFFFF;
+  --bg-muted: #EAE6DC;
+  --bg-hover: #E2DDD1;
+  --border-rule: #D6D1C7;
+  --border-strong: #B8B2A6;
+
+  /* Ink & Brand */
+  --ink-primary: #18181B;
+  --ink-secondary: #52525B;
+  --ink-muted: #71717A;
+  --accent-brand: #1E3A5F;
+  --accent-brand-hover: #152B47;
+  --accent-brand-ink: #FFFFFF;
+  --accent-soft: #E8EEF5;
+
+  /* Semantic Status Stack */
+  --status-ok-bg: #ECFDF5;
+  --status-ok-fg: #14532D;
+  --status-ok-border: #16A34A;
+
+  --status-warn-bg: #FFFBEB;
+  --status-warn-fg: #78350F;
+  --status-warn-border: #D97706;
+
+  --status-miss-bg: #FEF2F2;
+  --status-miss-fg: #7F1D1D;
+  --status-miss-border: #DC2626;
+
+  /* Quote Highlighting */
+  --quote-ok-bg: #DCFCE7;
+  --quote-warn-bg: #FEF3C7;
+  --quote-active-ring: #1E3A5F;
+
+  /* Typography */
+  --font-sans: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-serif: 'Newsreader', Georgia, 'Times New Roman', serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Layout & Geometry */
+  --container-max: 1380px;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --shadow-sheet: 0 1px 2px rgba(24, 24, 27, 0.05);
+}
