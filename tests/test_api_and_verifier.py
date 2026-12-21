@@ -136,3 +136,16 @@ def test_locate_quote_span_handles_whitespace() -> None:
     start, end, exact = span
     assert raw[start:end] == exact
     assert "booking app" in exact
+
+
+def test_ui_homepage_and_static_assets_accessible_without_auth() -> None:
+    home = client.get("/")
+    assert home.status_code == 200
+    assert "text/html" in home.headers["content-type"]
+    assert "BriefReady" in home.text
+    assert "Bakery Website" in home.text
+
+    for asset in ("/static/css/tokens.css", "/static/css/app.css", "/static/js/app.js"):
+        res = client.get(asset)
+        assert res.status_code == 200
+
