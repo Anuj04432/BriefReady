@@ -144,8 +144,16 @@ def test_ui_homepage_and_static_assets_accessible_without_auth() -> None:
     assert "text/html" in home.headers["content-type"]
     assert "BriefReady" in home.text
     assert "Bakery Website" in home.text
+    assert "save-indicator" in home.text
+    assert "toast-banner" in home.text
 
     for asset in ("/static/css/tokens.css", "/static/css/app.css", "/static/js/app.js"):
         res = client.get(asset)
         assert res.status_code == 200
+
+    js_res = client.get("/static/js/app.js")
+    assert "briefready_draft_v1" in js_res.text
+    assert "copyToClipboard" in js_res.text
+    assert "promoteGapToConfirmed" in js_res.text
+
 
