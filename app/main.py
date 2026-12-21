@@ -1,8 +1,10 @@
-"""FastAPI entry point for BriefReady (Phase 1 backend API + Phase 2 UI mount)."""
+"""FastAPI entry point for BriefReady: serves the Editorial Scope Desk UI and API."""
 
 from pathlib import Path
-from fastapi import FastAPI
-from fastapi.responses import JSONResponse
+from fastapi import FastAPI, Request
+from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
 from app.extractor import analyze_request
 from app.samples import SAMPLE_REQUESTS
 from app.schemas import AnalyzeRequest, AnalyzeResponse, SampleRequest
@@ -13,8 +15,11 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 app = FastAPI(
     title="BriefReady — Project Brief Review",
     description="Turns vague client requests into proof-backed briefs, checklists, and client questions.",
-    version="0.1.0",
+    version="0.2.0",
 )
+
+app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
+templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 
 
 @app.get("/health")
@@ -23,17 +28,13 @@ def health_check() -> dict[str, str]:
     return {"status": "ok", "service": "briefready"}
 
 
-@app.get("/")
-def root_status() -> JSONResponse:
-    """Phase 1 root status endpoint (replaced by Editorial Scope Desk HTML UI in Phase 2)."""
-    return JSONResponse(
-        {
-            "app": "BriefReady",
-            "phase": "Phase 1 — Backend API & Quote-Verification Engine",
-            "docs": "/docs",
-            "samples": "/api/samples",
-            "analyze": "POST /api/analyze",
-        }
+@app.get("/", response_class=HTMLResponse)
+def render_workbench(request: Request) -> HTMLResponse:
+    """Serve the Editorial Scope Desk web application directly (zero sign-in required)."""
+    return templates.TemplateResponse(
+        request=request,
+        name="index.html",
+        context={"samples": SAMPLE_REQUESTS},
     )
 
 
