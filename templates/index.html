@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BriefReady — Project Brief Review</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Newsreader:opsz,wght@6..72,600;6..72,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/tokens.css">
+  <link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand-group">
+        <h1 class="brand-wordmark">BriefReady</h1>
+        <p class="brand-tagline">Proof-backed project brief review without silent assumptions</p>
+      </div>
+
+      <div class="sample-toolbar" aria-label="Sample project requests">
+        <span class="toolbar-label">Try sample:</span>
+        {% for sample in samples %}
+        <button
+          type="button"
+          class="sample-chip"
+          data-sample-id="{{ sample.id }}"
+          data-sample-text="{{ sample.text | e }}"
+          title="{{ sample.tag }}"
+        >
+          {{ sample.label }}
+        </button>
+        {% endfor %}
+        <button type="button" id="clear-btn" class="btn-ghost">Clear</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- Left Column: Original Client Request -->
+    <section class="sheet-panel source-pane" aria-labelledby="source-heading">
+      <div class="panel-header">
+        <h2 id="source-heading" class="panel-title">Client Request</h2>
+        <div class="mode-toggle-group" role="group" aria-label="Request view mode">
+          <button type="button" id="mode-edit-btn" class="mode-btn is-active">Edit Text</button>
+          <button type="button" id="mode-quote-btn" class="mode-btn" disabled>Quote View</button>
+        </div>
+      </div>
+
+      <div class="panel-body">
+        <label for="raw-input" class="request-label">
+          Paste one client message (email, WhatsApp, or chat):
+        </label>
+        <textarea
+          id="raw-input"
+          class="request-textarea"
+          placeholder="Example: Hi, we need a modern website for our bakery quickly. Nothing too complicated, just clean and easy for customers."
+          maxlength="15000"
+        ></textarea>
+
+        <div
+          id="source-preview"
+          class="source-preview hidden"
+          aria-label="Original wording with verified quote highlights"
+        ></div>
+
+        <div id="error-banner" class="error-banner hidden" role="alert"></div>
+
+        <div class="source-actions">
+          <button type="button" id="analyze-btn" class="btn-primary">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <span>Review Request</span>
+          </button>
+          <span class="shortcut-hint">Ctrl + Enter to review</span>
+        </div>
+
+        <p class="privacy-footnote">
+          Processed transiently in memory with zero sign-in required. Avoid pasting passwords or sensitive credentials.
+        </p>
+      </div>
+    </section>
+
+    <!-- Right Column: Structured Review Workbench -->
+    <section class="sheet-panel" aria-labelledby="workbench-heading">
+      <div class="tab-rail" role="tablist" aria-label="Review output views">
+        <button
+          type="button"
+          id="tab-audit"
+          class="tab-btn is-active"
+          role="tab"
+          aria-selected="true"
+          aria-controls="panel-audit"
+          data-tab="audit"
+        >
+          <span>1. Scope Audit</span>
+          <span id="count-audit" class="tab-count">0</span>
+        </button>
+
+        <button
+          type="button"
+          id="tab-brief"
+          class="tab-btn"
+          role="tab"
+          aria-selected="false"
+          aria-controls="panel-brief"
+          data-tab="brief"
+        >
+          <span>2. Draft Brief &amp; Checklist</span>
+          <span id="count-checklist" class="tab-count">0</span>
+        </button>
+
+        <button
+          type="button"
+          id="tab-questions"
+          class="tab-btn"
+          role="tab"
+          aria-selected="false"
+          aria-controls="panel-questions"
+          data-tab="questions"
+        >
+          <span>3. Client Questions</span>
+          <span id="count-questions" class="tab-count">0</span>
+        </button>
+      </div>
+
+      <div class="panel-body">
+        <h2 id="workbench-heading" class="hidden">Review Results</h2>
+
+        <!-- Empty State -->
+        <div id="empty-state" class="empty-state">
+          <h3 class="empty-title">Separate facts from assumptions before you quote.</h3>
+          <p class="empty-desc">
+            Paste a client request on the left or pick a sample above to see what BriefReady flags:
+          </p>
+          <ol class="empty-steps">
+            <li><strong>Confirmed:</strong> Only requirements explicitly stated, backed by an exact phrase quote.</li>
+            <li><strong>Unclear:</strong> Subjective wording (such as &ldquo;modern&rdquo;, &ldquo;simple&rdquo;, or &ldquo;quickly&rdquo;) with the exact risk explained.</li>
+            <li><strong>Missing:</strong> Unsettled scope decisions (pages, features, content owner, deadline, constraints, and definition of done).</li>
+          </ol>
+        </div>
+
+        <!-- Tab 1: Audit -->
+        <div id="panel-audit" class="hidden" role="tabpanel" aria-labelledby="tab-audit" aria-live="polite"></div>
+
+        <!-- Tab 2: Draft Brief & Checklist -->
+        <div id="panel-brief" class="hidden" role="tabpanel" aria-labelledby="tab-brief"></div>
+
+        <!-- Tab 3: Client Questions -->
+        <div id="panel-questions" class="hidden" role="tabpanel" aria-labelledby="tab-questions"></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/js/app.js" defer></script>
+</body>
+</html>
