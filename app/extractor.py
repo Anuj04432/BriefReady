@@ -25,6 +25,9 @@ _LLM_SYSTEM_PROMPT = (
 )
 
 
+_FALLBACK_MODELS = ("gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-flash-lite-latest")
+
+
 def _call_gemini_structured(raw_text: str, api_key: str, model: str) -> tuple[list[EvidenceItem], list[EvidenceItem]]:
     """Call Gemini REST API via stdlib urllib with strict JSON output; raises on failure."""
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
@@ -47,7 +50,7 @@ def _call_gemini_structured(raw_text: str, api_key: str, model: str) -> tuple[li
         headers={"Content-Type": "application/json"},
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=12) as resp:
+    with urllib.request.urlopen(req, timeout=8) as resp:
         data = json.loads(resp.read().decode("utf-8"))
 
     text_out = data["candidates"][0]["content"]["parts"][0]["text"]
@@ -91,17 +94,19 @@ def analyze_request(raw_text: str, use_llm: bool = True) -> AnalyzeResponse:
     engine_mode: EngineMode = "deterministic_rules"
 
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
-    model = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip() or "gemini-2.5-flash"
+    primary_model = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite"
 
     if use_llm and api_key:
-        try:
-            llm_confirmed, llm_unclear = _call_gemini_structured(raw_text, api_key, model)
-            det_confirmed = det_confirmed + llm_confirmed
-            det_unclear = det_unclear + llm_unclear
-            engine_mode = "hybrid_verified"
-        except (urllib.error.URLError, KeyError, IndexError, ValueError, TimeoutError):
-            # Fallback silently to deterministic Python extraction so the workbench never fails
-            engine_mode = "deterministic_rules"
+        models_to_try = list(dict.fromkeys([primary_model, *_FALLBACK_MODELS]))
+        for model in models_to_try:
+            try:
+                llm_confirmed, llm_unclear = _call_gemini_structured(raw_text, api_key, model)
+                det_confirmed = det_confirmed + llm_confirmed
+                det_unclear = det_unclear + llm_unclear
+                engine_mode = "hybrid_verified"
+                break
+            except (urllib.error.URLError, KeyError, IndexError, ValueError, TimeoutError):
+                continue
 
     return verify_and_assemble(
         raw_text=raw_text,
