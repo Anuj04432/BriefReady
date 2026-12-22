@@ -4,9 +4,13 @@ import json
 import os
 import urllib.error
 import urllib.request
+from dotenv import load_dotenv
 from app.rules import run_deterministic_extraction
 from app.schemas import AnalyzeResponse, EngineMode, EvidenceItem
 from app.verifier import verify_and_assemble
+
+load_dotenv()
+
 
 
 _LLM_SYSTEM_PROMPT = (
