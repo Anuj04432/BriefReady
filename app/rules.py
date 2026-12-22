@@ -81,7 +81,7 @@ VAGUE_RULES: tuple[VagueRule, ...] = (
         priority=1,
     ),
     VagueRule(
-        pattern=r"\b(?:similar to|like)\s+[A-Za-z0-9][A-Za-z0-9 ._-]{1,30}",
+        pattern=r"\b(?:similar to|like)\s+[A-Za-z0-9][A-Za-z0-9._-]*(?:\s+(?!with\b|and\b|for\b|but\b|by\b|in\b|on\b|under\b|budget\b)[A-Za-z0-9._-]+)?",
         pillar=PILLAR_FEATURES,
         title="Broad product comparison",
         risk_note="Referencing an established product doesn't clarify which 20% of its features you actually need for v1.",
@@ -193,6 +193,20 @@ def _extract_clause(raw_text: str, start: int, end: int) -> str:
     return raw_text[start:end].strip()
 
 
+def _is_negated_in_clause(raw_text: str, start: int) -> bool:
+    """Return True if the match at `start` is governed by a negation in its sentence clause."""
+    clause_start = start
+    while clause_start > 0 and raw_text[clause_start - 1] not in ".!?\n;":
+        clause_start -= 1
+    prefix = raw_text[clause_start:start].lower()
+    # Reset negation if a contrast conjunction appears closer to the term
+    for conj in (" but ", " however ", " except "):
+        pos = prefix.rfind(conj)
+        if pos != -1:
+            prefix = prefix[pos + len(conj):]
+    return bool(re.search(r"\b(?:no|not|without|don'?t\s+need|do\s+not\s+need|exclude|skip)\b", prefix))
+
+
 def run_deterministic_extraction(raw_text: str) -> tuple[list[EvidenceItem], list[EvidenceItem]]:
     """Extract candidate Confirmed and Unclear EvidenceItems using deterministic patterns."""
     confirmed: list[EvidenceItem] = []
@@ -210,7 +224,7 @@ def run_deterministic_extraction(raw_text: str) -> tuple[list[EvidenceItem], lis
             r"\b(?:e-?commerce\s+(?:website|site|store)|online\s+store|web\s+app(?:lication)?|"
             r"mobile\s+app|booking\s+app|landing\s+page|portfolio\s+site|marketing\s+website|"
             r"website|web\s+site|current\s+site|existing\s+site|site\s+redesign|redesign|dashboard|api)"
-            r"(?:\s+for\s+(?:our|the|a)?\s*[A-Za-z0-9 &'-]{2,25}?(?=\s+(?:quickly|asap|soon|fast|today|by|in|within)\b|[.,!?\n]|$))?",
+            r"(?:\s+for\s+(?:our|the|a)?\s*[A-Za-z0-9 &'-]{2,25}?(?=\s+(?:quickly|asap|soon|fast|today|by|in|within|under|with)\b|[.,!?\n]|$))?",
             "Deliverable",
         ),
     ]
@@ -250,27 +264,32 @@ def run_deterministic_extraction(raw_text: str) -> tuple[list[EvidenceItem], lis
             )
         )
     else:
-        named_pages = re.findall(
-            r"\b(?:home|about(?:\s+us)?|services|pricing|contact(?:\s+us)?|blog|menu|faq|checkout|login)\s*(?:page|section)?\b",
-            raw_text,
-            flags=re.IGNORECASE,
-        )
-        if len(named_pages) >= 2:
-            first_pos = raw_text.lower().find(named_pages[0].lower())
-            quote = _extract_clause(raw_text, first_pos, first_pos + len(named_pages[0]))
+        named_page_matches = [
+            m
+            for m in re.finditer(
+                r"\b(?:home|about(?:\s+us)?|services|pricing|contact(?:\s+us)?|blog|menu|faq|checkout|login)\s*(?:page|section)?\b",
+                raw_text,
+                flags=re.IGNORECASE,
+            )
+            if not _is_negated_in_clause(raw_text, m.start())
+        ]
+        if len(named_page_matches) >= 2:
+            first_m = named_page_matches[0]
+            quote = _extract_clause(raw_text, first_m.start(), first_m.end())
+            unique_pages = dict.fromkeys(m.group(0).strip() for m in named_page_matches)
             confirmed.append(
                 EvidenceItem(
                     id=next_id("conf"),
                     pillar=PILLAR_PAGES,
                     title="Named pages referenced",
-                    detail=f"Pages mentioned: {', '.join(dict.fromkeys(named_pages))}.",
+                    detail=f"Pages mentioned: {', '.join(unique_pages)}.",
                     status="confirmed",
                     quote=quote,
                     priority=1,
                 )
             )
 
-    # 3. Explicit features / actions
+    # 3. Explicit features / actions (skip negated mentions such as "no login, no payments")
     feature_regex = (
         r"\b(?:"
         r"contact\s+form|appointment\s+request\s+form|booking\s+form|online\s+booking|"
@@ -281,6 +300,8 @@ def run_deterministic_extraction(raw_text: str) -> tuple[list[EvidenceItem], lis
     )
     seen_features: set[str] = set()
     for m in re.finditer(feature_regex, raw_text, flags=re.IGNORECASE):
+        if _is_negated_in_clause(raw_text, m.start()):
+            continue
         feat = m.group(0).strip()
         key = feat.lower()
         if key in seen_features:
@@ -298,24 +319,39 @@ def run_deterministic_extraction(raw_text: str) -> tuple[list[EvidenceItem], lis
             )
         )
 
-    # 4. Explicit calendar deadlines or durations (prefer explicit launch/deadline phrases first)
+    # 4. Explicit calendar deadlines or durations (month-first & day-first; skip asset-delivery dates)
+    month_pat = r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)"
+    date_pat = rf"(?:{month_pat}\s+\d{{1,2}}(?:,?\s+\d{{4}})?|\d{{1,2}}\s+{month_pat}(?:,?\s+\d{{4}})?)"
     deadline_regex = (
-        r"\b(?:"
-        r"(?:target\s+launch(?:\s+date)?(?:\s+is)?|deadline(?:\s+is)?|due(?:\s+date)?(?:\s+is)?)\s+"
-        r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+\d{1,2}(?:,?\s+\d{4})?"
-        r"|(?:by|before)\s+(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+\d{1,2}(?:,?\s+\d{4})?"
-        r"|(?:in|within)\s+\d+\s+(?:days?|weeks?|months?)"
-        r"|\d{4}-\d{2}-\d{2}"
-        r"|by\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)"
-        r")\b"
+        rf"\b(?:"
+        rf"(?:target\s+launch(?:\s+date)?(?:\s+is)?|launch(?:\s+date)?(?:\s+is)?|live\s+by|deadline(?:\s+is)?|due(?:\s+date)?(?:\s+is)?)\s+{date_pat}"
+        rf"|(?:by|before)\s+{date_pat}"
+        rf"|(?:in|within)\s+\d+\s+(?:days?|weeks?|months?)"
+        rf"|\d{{4}}-\d{{2}}-\d{{2}}"
+        rf"|by\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)"
+        rf")\b"
     )
-    deadline_matches = list(re.finditer(deadline_regex, raw_text, flags=re.IGNORECASE))
+    deadline_matches = []
+    for m in re.finditer(deadline_regex, raw_text, flags=re.IGNORECASE):
+        clause = _extract_clause(raw_text, m.start(), m.end())
+        clause_low = clause.lower()
+        is_asset_clause = bool(
+            re.search(r"\b(?:copy|photos?|images?|logo|assets?|content)\b", clause_low)
+            and re.search(r"\b(?:send|supply|provide|share|upload|sent)\b", clause_low)
+            and not re.search(r"\b(?:launch|live|deadline|go[- ]live)\b", clause_low)
+        )
+        if not is_asset_clause:
+            deadline_matches.append((m, clause))
+
     if deadline_matches:
-        preferred = next(
-            (m for m in deadline_matches if any(k in m.group(0).lower() for k in ("launch", "deadline", "due"))),
+        preferred, quote = next(
+            (
+                pair
+                for pair in deadline_matches
+                if any(k in pair[0].group(0).lower() for k in ("launch", "live", "deadline", "due"))
+            ),
             deadline_matches[0],
         )
-        quote = _extract_clause(raw_text, preferred.start(), preferred.end())
         confirmed.append(
             EvidenceItem(
                 id=next_id("conf"),
@@ -330,7 +366,7 @@ def run_deterministic_extraction(raw_text: str) -> tuple[list[EvidenceItem], lis
 
     # 5. Content / asset ownership
     content_regex = (
-        r"\b(?:we|client|our\s+team|i|you)\s+(?:will\s+)?(?:supply|provide|send|write|handle|create)\s+"
+        r"\b(?:we|client|our\s+team|i|you)\s+(?:will\s+)?(?:supply|provide|send|share|upload|deliver|write|handle|create)\s+"
         r"(?:all\s+)?(?:the\s+)?(?:copy|text|content|photos?|images?|logo(?:\s+files?)?|assets?|branding)\b[^.!?\n]*"
     )
     cm = re.search(content_regex, raw_text, flags=re.IGNORECASE)
@@ -350,9 +386,10 @@ def run_deterministic_extraction(raw_text: str) -> tuple[list[EvidenceItem], lis
 
     # 6. Budget / technical / preservation constraints
     constraint_patterns = [
-        r"\bbudget\s*(?:is|of|:)?\s*(?:\$|₹|€|£|USD|INR)?\s*[\d,]+(?:\s*(?:k|USD|INR))?\b",
-        r"\b(?:under|max(?:imum)?|up\s+to)\s+(?:\$|₹|€|£)\s*[\d,]+\b",
+        r"\bbudget\s*(?:is|of|:)?\s*(?:\$|₹|€|£|Rs\.?|USD|INR)?\s*[\d,]+(?:\s*(?:k|USD|INR))?\b",
+        r"\b(?:under|max(?:imum)?|up\s+to)\s+(?:\$|₹|€|£|Rs\.?|USD|INR)\s*[\d,]+(?:\s*(?:k|USD|INR))?\b",
         r"\b(?:hosted\s+on|using|built\s+(?:in|with)|on)\s+(?:vercel|netlify|render|aws|wordpress|shopify|webflow|next\.?js|react|fastapi|python)(?:[^.!?\n]|\.(?:js|ts|py|io))*",
+        r"\balready\s+have\s+(?:a\s+|an\s+|our\s+)?(?:wordpress|shopify|webflow|vercel|netlify|aws|domain|hosting)(?:\s+hosting)?\b",
         r"\bkeep\s+(?:our\s+)?existing\s+[a-z0-9-]{2,20}\b",
     ]
     for pat in constraint_patterns:
