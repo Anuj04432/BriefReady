@@ -172,9 +172,14 @@
 
     const confirmed = [...a.confirmed, ...state.userConfirmed];
     const unclear = a.unclear.filter((u) => !resolvedSet.has(u.id));
-    const missing = a.missing.filter(
-      (m) => !resolvedSet.has(m.id) && !dismissedSet.has(m.id)
-    );
+    const missing = a.missing.filter((m) => {
+      if (resolvedSet.has(m.id) || dismissedSet.has(m.id)) return false;
+      const briefKey = PILLAR_TO_BRIEF_KEY[m.pillar];
+      if (briefKey && state.briefDraft && isFieldResolved(state.briefDraft[briefKey])) {
+        return false;
+      }
+      return true;
+    });
 
     const coveredPillars = new Set(confirmed.map((c) => c.pillar));
     if (state.briefDraft) {
