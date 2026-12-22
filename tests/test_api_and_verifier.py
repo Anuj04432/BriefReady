@@ -157,3 +157,56 @@ def test_ui_homepage_and_static_assets_accessible_without_auth() -> None:
     assert "promoteGapToConfirmed" in js_res.text
 
 
+def test_negated_features_and_pages_are_not_confirmed() -> None:
+    raw = "Build a simple website. No login, no payments, and no blog needed."
+    res = client.post("/api/analyze", json={"raw_text": raw, "use_llm": False})
+    assert res.status_code == 200
+    body = res.json()
+    confirmed_quotes = [c["quote"].lower() for c in body["confirmed"]]
+    assert "login" not in confirmed_quotes
+    assert "payments" not in confirmed_quotes
+    assert body["brief"]["pages_and_structure"] == "To be confirmed"
+    assert body["brief"]["core_features"] == "To be confirmed"
+
+
+def test_indian_budget_day_first_date_share_and_existing_hosting() -> None:
+    raw = (
+        "Need an online store for kurtis under ₹30,000 by 15 January 2027. "
+        "Client will share photos. We already have WordPress hosting."
+    )
+    res = client.post("/api/analyze", json={"raw_text": raw, "use_llm": False})
+    assert res.status_code == 200
+    body = res.json()
+    assert "15 January 2027" in body["brief"]["timeline_and_deadline"]
+    assert "share photos" in body["brief"]["content_and_assets_owner"].lower()
+    assert "30,000" in body["brief"]["constraints_and_budget"]
+    assert "wordpress hosting" in body["brief"]["constraints_and_budget"].lower()
+
+    rs_res = client.post(
+        "/api/analyze",
+        json={"raw_text": "Landing page needed. Budget is Rs 15,000.", "use_llm": False},
+    )
+    assert rs_res.status_code == 200
+    assert "15,000" in rs_res.json()["brief"]["constraints_and_budget"]
+
+
+def test_launch_deadline_preferred_over_asset_delivery_date() -> None:
+    raw = "We will send copy by Dec 28. Site should be live by Jan 10."
+    res = client.post("/api/analyze", json={"raw_text": raw, "use_llm": False})
+    assert res.status_code == 200
+    body = res.json()
+    assert "Jan 10" in body["brief"]["timeline_and_deadline"]
+    assert "Dec 28" not in body["brief"]["timeline_and_deadline"]
+
+
+def test_like_x_regex_does_not_swallow_following_features() -> None:
+    raw = "Build a marketplace like Amazon with payments and admin panel."
+    res = client.post("/api/analyze", json={"raw_text": raw, "use_llm": False})
+    assert res.status_code == 200
+    body = res.json()
+    unclear_quotes = [u["quote"].lower() for u in body["unclear"]]
+    assert "like amazon" in unclear_quotes
+    assert all("with payments" not in q for q in unclear_quotes)
+
+
+
