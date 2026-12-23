@@ -473,7 +473,7 @@ def extract_exclusions(raw_text: str) -> list[EvidenceItem]:
             continue
         seen.add(key)
         counter += 1
-        quote = _extract_clause(raw_text, m.start(), m.end())
+        quote = term
         exclusions.append(
             EvidenceItem(
                 id=f"excl-{counter}",
