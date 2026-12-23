@@ -74,6 +74,8 @@ def verify_and_assemble(
     candidate_confirmed: list[EvidenceItem],
     candidate_unclear: list[EvidenceItem],
     engine_mode: EngineMode,
+    candidate_exclusions: Optional[list[EvidenceItem]] = None,
+    fallback_reason: Optional[str] = None,
 ) -> AnalyzeResponse:
     """
     Enforce epistemic honesty:
@@ -122,6 +124,23 @@ def verify_and_assemble(
 
     verified_confirmed = _dedupe_items(verified_confirmed)
     verified_unclear = _dedupe_items(verified_unclear)
+
+    verified_exclusions: list[EvidenceItem] = []
+    for item in candidate_exclusions or []:
+        span = locate_quote_span(raw_text, item.quote)
+        if span is None:
+            continue
+        start_idx, end_idx, exact_quote = span
+        verified_exclusions.append(
+            item.model_copy(
+                update={
+                    "quote": exact_quote,
+                    "start_idx": start_idx,
+                    "end_idx": end_idx,
+                }
+            )
+        )
+    verified_exclusions = _dedupe_items(verified_exclusions)
 
     confirmed_pillars = {item.pillar for item in verified_confirmed}
     missing_items: list[EvidenceItem] = []
@@ -241,9 +260,11 @@ def verify_and_assemble(
         confirmed=verified_confirmed,
         unclear=verified_unclear,
         missing=missing_items,
+        exclusions=verified_exclusions,
         brief=brief,
         checklist=checklist,
         questions=questions,
         engine_mode=engine_mode,
         rejected_unverified_count=rejected_count,
+        fallback_reason=fallback_reason,
     )
