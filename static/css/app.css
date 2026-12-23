@@ -1062,6 +1062,55 @@ a:focus-visible {
   z-index: 50;
 }
 
+.input-meta {
+  margin-top: 6px;
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  color: var(--ink-muted);
+}
+
+.llm-toggle {
+  margin-top: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.84rem;
+  color: var(--ink-secondary);
+  cursor: pointer;
+}
+
+.llm-toggle input {
+  accent-color: var(--accent-brand);
+  cursor: pointer;
+}
+
+.fallback-banner {
+  margin-top: 10px;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  border-left: 3px solid var(--status-warn-border);
+  background-color: var(--status-warn-bg);
+  color: var(--status-warn-fg);
+  font-size: 0.82rem;
+}
+
+.guardrail-badge {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  background-color: var(--accent-soft);
+  border: 1px solid var(--accent-brand);
+  color: var(--accent-brand);
+}
+
+.evidence-card--excluded {
+  border-left-color: var(--border-strong);
+  background-color: var(--bg-canvas);
+}
+
 .hidden {
   display: none !important;
 }
