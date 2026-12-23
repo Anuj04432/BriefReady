@@ -5,7 +5,7 @@ import os
 import urllib.error
 import urllib.request
 from dotenv import load_dotenv
-from app.rules import run_deterministic_extraction
+from app.rules import extract_exclusions, run_deterministic_extraction
 from app.schemas import AnalyzeResponse, EngineMode, EvidenceItem
 from app.verifier import verify_and_assemble
 
@@ -91,26 +91,41 @@ def _call_gemini_structured(raw_text: str, api_key: str, model: str) -> tuple[li
 def analyze_request(raw_text: str, use_llm: bool = True) -> AnalyzeResponse:
     """Run extraction and pass all candidates through the programmatic quote-verification guardrail."""
     det_confirmed, det_unclear = run_deterministic_extraction(raw_text)
+    exclusions = extract_exclusions(raw_text)
     engine_mode: EngineMode = "deterministic_rules"
+    fallback_reason: str | None = None
 
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
     primary_model = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite"
 
     if use_llm and api_key:
         models_to_try = list(dict.fromkeys([primary_model, *_FALLBACK_MODELS]))
+        last_error: str | None = None
         for model in models_to_try:
             try:
                 llm_confirmed, llm_unclear = _call_gemini_structured(raw_text, api_key, model)
                 det_confirmed = det_confirmed + llm_confirmed
                 det_unclear = det_unclear + llm_unclear
                 engine_mode = "hybrid_verified"
+                last_error = None
                 break
-            except (urllib.error.URLError, KeyError, IndexError, ValueError, TimeoutError):
+            except urllib.error.HTTPError as exc:
+                last_error = f"HTTP {exc.code}"
                 continue
+            except TimeoutError:
+                last_error = "timeout"
+                continue
+            except (urllib.error.URLError, KeyError, IndexError, ValueError):
+                last_error = "service error"
+                continue
+        if engine_mode != "hybrid_verified" and last_error:
+            fallback_reason = f"AI temporarily unavailable ({last_error}) — ran on deterministic rules."
 
     return verify_and_assemble(
         raw_text=raw_text,
         candidate_confirmed=det_confirmed,
         candidate_unclear=det_unclear,
         engine_mode=engine_mode,
+        candidate_exclusions=exclusions,
+        fallback_reason=fallback_reason,
     )
