@@ -58,6 +58,9 @@
     countQuestions: document.getElementById("count-questions"),
     saveIndicator: document.getElementById("save-indicator"),
     toastBanner: document.getElementById("toast-banner"),
+    charCounter: document.getElementById("char-counter"),
+    wordCounter: document.getElementById("word-counter"),
+    useLlmToggle: document.getElementById("use-llm-toggle"),
     tabButtons: Array.from(document.querySelectorAll(".tab-btn")),
     sampleChips: Array.from(document.querySelectorAll(".sample-chip")),
   };
@@ -98,6 +101,27 @@
   function clearError() {
     els.errorBanner.textContent = "";
     els.errorBanner.classList.add("hidden");
+  }
+
+  function updateInputMeta() {
+    const val = els.rawInput.value;
+    const chars = val.length;
+    const words = val.trim() ? val.trim().split(/\s+/).length : 0;
+    if (els.charCounter) els.charCounter.textContent = `${chars.toLocaleString()} / 15,000 chars`;
+    if (els.wordCounter) els.wordCounter.textContent = `${words} ${words === 1 ? "word" : "words"}`;
+  }
+
+  function downloadTextFile(filename, content) {
+    const blob = new Blob([content], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    showToast(`Downloaded ${filename}`);
   }
 
   function persistState() {
@@ -471,13 +495,33 @@
           <span class="status-pill status-pill--ok">${ICONS.ok} ${view.confirmed.length} Confirmed</span>
           <span class="status-pill status-pill--warn">${ICONS.warn} ${view.unclear.length} Unclear</span>
           <span class="status-pill status-pill--miss">${ICONS.miss} ${view.missing.length} Missing</span>
+          ${state.analysis.rejected_unverified_count > 0 ? `<span class="guardrail-badge">Guardrail blocked ${state.analysis.rejected_unverified_count} unverified claim(s)</span>` : ""}
         </div>
+        ${state.analysis.fallback_reason ? `<div class="fallback-banner">${escapeHtml(state.analysis.fallback_reason)}</div>` : ""}
       </div>
 
       <div class="audit-section">
         <h3 class="section-heading">${ICONS.ok} Confirmed Requirements</h3>
         <div class="evidence-list">${confirmedHtml}</div>
       </div>
+
+      ${(state.analysis.exclusions && state.analysis.exclusions.length) ? `
+      <div class="audit-section">
+        <h3 class="section-heading">Excluded by Client (Out of Scope)</h3>
+        <div class="evidence-list">
+          ${state.analysis.exclusions.map((ex) => {
+            const hasExSpan = Number.isInteger(ex.start_idx) && Number.isInteger(ex.end_idx);
+            return `<article class="evidence-card evidence-card--excluded">
+              <div class="evidence-top">
+                <h4 class="evidence-title">${escapeHtml(ex.title)}</h4>
+                <span class="pillar-tag">Out of Scope</span>
+              </div>
+              <p class="evidence-detail">${escapeHtml(ex.detail)}</p>
+              ${ex.quote ? `<div class="quote-row"><code class="quote-chip">&ldquo;${escapeHtml(ex.quote)}&rdquo;</code>${hasExSpan ? `<button type="button" class="locate-link" data-locate-id="${escapeHtml(ex.id)}">Locate quote</button>` : ""}</div>` : ""}
+            </article>`;
+          }).join("")}
+        </div>
+      </div>` : ""}
 
       <div class="audit-section">
         <h3 class="section-heading">${ICONS.warn} Unclear Wording (Needs Clarification)</h3>
@@ -639,6 +683,7 @@
           <button type="button" id="copy-brief-text" class="btn-secondary">${ICONS.copy} <span>Copy Brief</span></button>
           <button type="button" id="copy-brief-md" class="btn-secondary">${ICONS.copy} <span>Copy Markdown</span></button>
           <button type="button" id="copy-checklist-btn" class="btn-secondary">${ICONS.copy} <span>Copy Checklist</span></button>
+          <button type="button" id="download-brief-md" class="btn-secondary"><span>Download .md</span></button>
         </div>
       </div>
 
@@ -754,6 +799,9 @@
     document.getElementById("copy-checklist-btn").addEventListener("click", (e) => {
       copyToClipboard(formatChecklistText(), e.currentTarget, "Deliverables checklist copied.");
     });
+    document.getElementById("download-brief-md").addEventListener("click", () => {
+      downloadTextFile("briefready-draft.md", formatBriefText(true));
+    });
   }
 
   function formatQuestionsText(mode) {
@@ -836,6 +884,7 @@
           <button type="button" id="copy-q-email" class="btn-secondary">${ICONS.copy} <span>Copy for Email</span></button>
           <button type="button" id="copy-q-chat" class="btn-secondary">${ICONS.copy} <span>Copy for Chat</span></button>
           <button type="button" id="copy-q-md" class="btn-secondary">${ICONS.copy} <span>Copy Markdown</span></button>
+          <button type="button" id="download-q-md" class="btn-secondary"><span>Download .md</span></button>
         </div>
       </div>
 
@@ -912,6 +961,9 @@
     document.getElementById("copy-q-md").addEventListener("click", (e) => {
       copyToClipboard(formatQuestionsText("markdown"), e.currentTarget, "Questions copied as Markdown.");
     });
+    document.getElementById("download-q-md").addEventListener("click", () => {
+      downloadTextFile("briefready-questions.md", formatQuestionsText("markdown"));
+    });
   }
 
   function renderAllPanels() {
@@ -977,10 +1029,11 @@
     if (labelSpan) labelSpan.textContent = "Reviewing...";
 
     try {
+      const useLlm = els.useLlmToggle ? els.useLlmToggle.checked : true;
       const resp = await fetch("/api/analyze", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ raw_text: rawText, use_llm: true }),
+        body: JSON.stringify({ raw_text: rawText, use_llm: useLlm }),
       });
 
       if (!resp.ok) {
@@ -1079,14 +1132,18 @@
     btn.addEventListener("click", () => setActiveTab(btn.dataset.tab));
   });
 
+  els.rawInput.addEventListener("input", updateInputMeta);
+
   els.sampleChips.forEach((chip) => {
     chip.addEventListener("click", () => {
       els.sampleChips.forEach((c) => c.classList.remove("is-active"));
       chip.classList.add("is-active");
       els.rawInput.value = chip.dataset.sampleText || "";
+      updateInputMeta();
       runAnalysis();
     });
   });
 
   restoreFromStorage();
+  updateInputMeta();
 })();
