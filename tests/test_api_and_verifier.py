@@ -209,4 +209,32 @@ def test_like_x_regex_does_not_swallow_following_features() -> None:
     assert all("with payments" not in q for q in unclear_quotes)
 
 
+def test_exclusions_captured_with_verified_quotes() -> None:
+    raw = "Build a simple website. No login, no payments, and no blog needed."
+    res = client.post("/api/analyze", json={"raw_text": raw, "use_llm": False})
+    assert res.status_code == 200
+    body = res.json()
+    excl_titles = [e["title"].lower() for e in body["exclusions"]]
+    assert any("login" in t for t in excl_titles)
+    assert any("payments" in t for t in excl_titles)
+    assert any("blog" in t for t in excl_titles)
+    for item in body["exclusions"]:
+        assert item["start_idx"] is not None
+        assert item["end_idx"] is not None
+
+
+def test_ui_contains_polish_controls() -> None:
+    home = client.get("/")
+    assert home.status_code == 200
+    assert "char-counter" in home.text
+    assert "word-counter" in home.text
+    assert "use-llm-toggle" in home.text
+
+    js_res = client.get("/static/js/app.js")
+    assert "downloadTextFile" in js_res.text
+    assert "rejected_unverified_count" in js_res.text
+    assert "fallback_reason" in js_res.text
+
+
+
 
