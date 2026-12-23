@@ -449,3 +449,40 @@ def run_deterministic_extraction(raw_text: str) -> tuple[list[EvidenceItem], lis
             )
 
     return confirmed, unclear
+
+
+def extract_exclusions(raw_text: str) -> list[EvidenceItem]:
+    """Capture explicitly negated features or pages so they surface as Out of Scope."""
+    exclusions: list[EvidenceItem] = []
+    seen: set[str] = set()
+    exclusion_pattern = (
+        r"\b(?:"
+        r"contact\s+form|appointment\s+request\s+form|booking\s+form|online\s+booking|"
+        r"user\s+login|login|authentication|sign[- ]?up|notifications?|email\s+alerts?|"
+        r"stripe\s+checkout|payment\s+gateway|payments?|checkout|cart|"
+        r"google\s+maps\s+embed|search|admin\s+panel|cms|analytics|blog|menu|faq"
+        r")\b"
+    )
+    counter = 0
+    for m in re.finditer(exclusion_pattern, raw_text, flags=re.IGNORECASE):
+        if not _is_negated_in_clause(raw_text, m.start()):
+            continue
+        term = m.group(0).strip()
+        key = term.lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        counter += 1
+        quote = _extract_clause(raw_text, m.start(), m.end())
+        exclusions.append(
+            EvidenceItem(
+                id=f"excl-{counter}",
+                pillar=PILLAR_FEATURES,
+                title=f"Excluded: {term}",
+                detail=f'Client explicitly ruled out "{term}" from scope.',
+                status="confirmed",
+                quote=quote,
+                priority=3,
+            )
+        )
+    return exclusions
