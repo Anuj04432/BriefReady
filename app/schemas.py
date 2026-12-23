@@ -94,8 +94,10 @@ class AnalyzeResponse(BaseModel):
     confirmed: list[EvidenceItem] = Field(default_factory=list)
     unclear: list[EvidenceItem] = Field(default_factory=list)
     missing: list[EvidenceItem] = Field(default_factory=list)
+    exclusions: list[EvidenceItem] = Field(default_factory=list)
     brief: BriefDraft
     checklist: list[ChecklistItem] = Field(default_factory=list)
     questions: list[ClientQuestion] = Field(default_factory=list)
     engine_mode: EngineMode
     rejected_unverified_count: int = 0
+    fallback_reason: Optional[str] = None
