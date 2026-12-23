@@ -64,6 +64,16 @@
           aria-label="Original wording with verified quote highlights"
         ></div>
 
+        <div class="input-meta" aria-live="polite">
+          <span id="char-counter">0 / 15,000 chars</span>
+          <span id="word-counter">0 words</span>
+        </div>
+
+        <label class="llm-toggle">
+          <input type="checkbox" id="use-llm-toggle" checked>
+          <span>Use AI-assisted extraction (quote-verified)</span>
+        </label>
+
         <div id="error-banner" class="error-banner hidden" role="alert"></div>
 
         <div class="source-actions">
